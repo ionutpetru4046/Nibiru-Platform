@@ -1,0 +1,121 @@
+
+export const organizerStats = [
+  {
+    label: "Total revenue",
+    value: "€128,450",
+    change: "+18.6%",
+    description: "vs. previous period",
+  },
+  {
+    label: "Tickets sold",
+    value: "8,429",
+    change: "+12.3%",
+    description: "vs. previous period",
+  },
+  {
+    label: "Active events",
+    value: "12",
+    change: "+2",
+    description: "new events this month",
+  },
+  {
+    label: "Conversion rate",
+    value: "4.82%",
+    change: "+0.8%",
+    description: "vs. previous period",
+  },
+];
+
+export const organizerEvents = [
+  {
+    id: "nibiru-summer",
+    name: "Nibiru Summer Festival",
+    date: "Jul 10–12, 2027",
+    location: "Costinești, Romania",
+    sold: 4250,
+    capacity: 6000,
+    revenue: "€89,250",
+    status: "On sale",
+  },
+  {
+    id: "electric-nights",
+    name: "Electric Nights",
+    date: "Aug 21, 2027",
+    location: "Bucharest, Romania",
+    sold: 1850,
+    capacity: 3000,
+    revenue: "€45,300",
+    status: "On sale",
+  },
+  {
+    id: "sunset-sessions",
+    name: "Sunset Sessions",
+    date: "Jun 18, 2027",
+    location: "Constanța, Romania",
+    sold: 920,
+    capacity: 1200,
+    revenue: "€26,680",
+    status: "Selling fast",
+  },
+  {
+    id: "urban-culture",
+    name: "Urban Culture Week",
+    date: "Sep 05, 2027",
+    location: "Cluj-Napoca, Romania",
+    sold: 0,
+    capacity: 2000,
+    revenue: "€0",
+    status: "Coming soon",
+  },
+  {
+    id: "soundwave",
+    name: "Soundwave Experience",
+    date: "Jul 24, 2027",
+    location: "Bucharest, Romania",
+    sold: 0,
+    capacity: 4000,
+    revenue: "€0",
+    status: "Selling fast",
+  },
+  {
+    id: "coastal-vibes",
+    name: "Coastal Vibes",
+    date: "Aug 14, 2027",
+    location: "Mamaia, Romania",
+    sold: 0,
+    capacity: 2500,
+    revenue: "€0",
+    status: "On sale",
+  },
+];
+
+export const recentActivity = [
+  {
+    id: 1,
+    title: "New ticket purchase",
+    description: "Order #PLS-82941 · 2 General Admission",
+    time: "2 minutes ago",
+    amount: "+€89.00",
+  },
+  {
+    id: 2,
+    title: "Event capacity updated",
+    description: "Nibiru Summer Festival · VIP inventory",
+    time: "18 minutes ago",
+    amount: null,
+  },
+  {
+    id: 3,
+    title: "Payment completed",
+    description: "Order #PLS-82938 · Electric Nights",
+    time: "34 minutes ago",
+    amount: "+€45.00",
+  },
+  {
+    id: 4,
+    title: "New attendee registered",
+    description: "Order #PLS-82932 · Sunset Sessions",
+    time: "1 hour ago",
+    amount: null,
+  },
+];

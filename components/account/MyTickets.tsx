@@ -1,0 +1,244 @@
+
+"use client";
+
+import { useEffect, useState } from "react";
+import Link from "next/link";
+import { QRCodeSVG } from "qrcode.react";
+import {
+  ArrowLeft,
+  CheckCircle2,
+  Clock,
+  Download,
+  LoaderCircle,
+  MapPin,
+  Ticket,
+  XCircle,
+} from "lucide-react";
+
+import {
+  getAttendeeTickets,
+  type AttendeeTicket,
+} from "@/lib/organizer/attendee-store";
+
+import { downloadTicketPdf } from "@/lib/tickets/download-ticket-pdf";
+import AccountNavigation from "@/components/account/AccountNavigation";
+
+export default function MyTickets() {
+  const [tickets, setTickets] = useState<AttendeeTicket[]>([]);
+  const [downloadingTicketId, setDownloadingTicketId] = useState<string | null>(null);
+  const [downloadError, setDownloadError] = useState("");
+
+  useEffect(() => {
+    setTickets(getAttendeeTickets());
+  }, []);
+
+  async function handleDownload(ticket: AttendeeTicket) {
+    setDownloadingTicketId(ticket.ticketId);
+    setDownloadError("");
+
+    try {
+      await downloadTicketPdf(ticket);
+    } catch (error) {
+      console.error("Ticket PDF download failed:", error);
+      setDownloadError(
+        `Could not generate the PDF for ticket ${ticket.ticketId}. Please try again.`
+      );
+    } finally {
+      setDownloadingTicketId(null);
+    }
+  }
+
+  return (
+    <main className="min-h-screen bg-[#111111] px-5 py-10 text-white md:px-10">
+      <div className="mx-auto max-w-7xl">
+        <Link
+          href="/account"
+          className="mb-10 inline-flex items-center gap-2 text-sm text-white/50 transition hover:text-[#d8ff43]"
+        >
+          <ArrowLeft size={16} />
+          Back to account
+        </Link>
+
+        <AccountNavigation />
+
+        <div className="mb-10">
+          <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#d8ff43]">
+            Participant account
+          </p>
+
+          <h1 className="text-4xl font-black tracking-tight md:text-5xl">
+            My tickets<span className="text-[#d8ff43]">.</span>
+          </h1>
+
+          <p className="mt-3 text-sm text-white/45">
+            Your digital passes, ready for your next experience.
+          </p>
+        </div>
+
+        <div className="mb-8 flex items-center justify-between rounded-2xl border border-white/[0.08] bg-[#1b1b1b] p-5">
+          <div className="flex items-center gap-3">
+            <Ticket size={22} className="text-[#d8ff43]" />
+
+            <div>
+              <p className="font-semibold">Your ticket collection</p>
+              <p className="mt-1 text-xs text-white/40">
+                Keep your QR codes ready for check-in.
+              </p>
+            </div>
+          </div>
+
+          <span className="rounded-full bg-[#d8ff43]/10 px-3 py-1.5 text-sm font-bold text-[#d8ff43]">
+            {tickets.length} tickets
+          </span>
+        </div>
+
+        {downloadError && (
+          <p
+            role="alert"
+            className="mb-6 rounded-xl border border-red-500/20 bg-red-500/10 p-4 text-sm text-red-400"
+          >
+            {downloadError}
+          </p>
+        )}
+
+        {tickets.length === 0 ? (
+          <div className="rounded-2xl border border-dashed border-white/15 bg-[#1b1b1b] px-6 py-16 text-center">
+            <Ticket
+              size={38}
+              className="mx-auto mb-4 text-[#d8ff43]"
+            />
+
+            <h2 className="text-xl font-bold">No tickets yet</h2>
+
+            <p className="mt-2 text-sm text-white/40">
+              Once you purchase tickets, they will appear here.
+            </p>
+
+            <Link
+              href="/#events"
+              className="mt-6 inline-flex rounded-xl bg-[#d8ff43] px-5 py-3 text-sm font-bold text-black transition hover:bg-[#c8ef35]"
+            >
+              Discover events
+            </Link>
+          </div>
+        ) : (
+          <div className="grid gap-5 md:grid-cols-2">
+            {tickets.map((ticket) => {
+              const isDownloading =
+                downloadingTicketId === ticket.ticketId;
+
+              return (
+                <article
+                  key={ticket.ticketId}
+                  className="overflow-hidden rounded-2xl border border-white/[0.08] bg-[#1b1b1b]"
+                >
+                  <div className="border-b border-dashed border-white/15 p-6">
+                    <div className="flex items-center justify-between gap-3">
+                      <span className="text-xs font-black tracking-[0.2em] text-[#d8ff43]">
+                        NIBIRU NEXTGEN
+                      </span>
+
+                      {ticket.checkedIn ? (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-white/[0.08] px-3 py-1.5 text-xs font-semibold text-white/50">
+                          <XCircle size={13} />
+                          Already used
+                        </span>
+                      ) : (
+                        <span className="inline-flex items-center gap-1.5 rounded-full bg-[#d8ff43]/10 px-3 py-1.5 text-xs font-semibold text-[#d8ff43]">
+                          <CheckCircle2 size={13} />
+                          Valid
+                        </span>
+                      )}
+                    </div>
+
+                    <h2 className="mt-6 text-2xl font-bold">
+                      {ticket.eventTitle}
+                    </h2>
+
+                    <div className="mt-5 space-y-3 text-sm text-white/55">
+                      <p className="flex items-center gap-2">
+                        <Ticket size={15} />
+                        Ticket {ticket.ticketNumber} of {ticket.quantity}
+                      </p>
+
+                      <p className="flex items-center gap-2">
+                        <MapPin size={15} />
+                        {ticket.attendeeName}
+                      </p>
+
+                      <p className="flex items-center gap-2">
+                        <Clock size={15} />
+                        Purchased{" "}
+                        {new Date(ticket.createdAt).toLocaleDateString(
+                          "en-IE",
+                          {
+                            day: "numeric",
+                            month: "long",
+                            year: "numeric",
+                          }
+                        )}
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-col items-center p-6">
+                    <div
+                      className={`rounded-xl p-3 ${
+                        ticket.checkedIn ? "bg-white/60" : "bg-white"
+                      }`}
+                    >
+                      <QRCodeSVG
+                        value={JSON.stringify({
+                          platform: "NIBIRU",
+                          ticketId: ticket.ticketId,
+                          eventId: ticket.eventId,
+                        })}
+                        size={180}
+                        level="H"
+                        includeMargin
+                        opacity={ticket.checkedIn ? 0.4 : 1}
+                      />
+                    </div>
+
+                    <p className="mt-4 break-all text-center text-xs font-medium tracking-wider text-white/50">
+                      {ticket.ticketId}
+                    </p>
+
+                    <p className="mt-2 text-center text-xs text-white/30">
+                      {ticket.checkedIn
+                        ? "This ticket has already been scanned."
+                        : "Present this QR code at the event entrance."}
+                    </p>
+
+                    <button
+                      type="button"
+                      onClick={() => handleDownload(ticket)}
+                      disabled={isDownloading}
+                      className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-xl bg-[#d8ff43] px-5 py-3.5 text-sm font-bold text-black transition hover:bg-[#c8ef35] disabled:cursor-not-allowed disabled:opacity-60"
+                    >
+                      {isDownloading ? (
+                        <>
+                          <LoaderCircle size={17} className="animate-spin" />
+                          Generating PDF...
+                        </>
+                      ) : (
+                        <>
+                          <Download size={17} />
+                          Download PDF
+                        </>
+                      )}
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+
+        <p className="mt-10 text-center text-xs text-white/30">
+          Demo tickets · Stored locally in this browser.
+        </p>
+      </div>
+    </main>
+  );
+}
