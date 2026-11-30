@@ -15,21 +15,87 @@ import {
   XCircle,
 } from "lucide-react";
 
-import {
-  getAttendeeTickets,
-  type AttendeeTicket,
-} from "@/lib/organizer/attendee-store";
-
+import { createClient } from "@/lib/supabase/client";
+import type { AttendeeTicket } from "@/lib/organizer/attendee-store";
 import { downloadTicketPdf } from "@/lib/tickets/download-ticket-pdf";
 import AccountNavigation from "@/components/account/AccountNavigation";
 
 export default function MyTickets() {
   const [tickets, setTickets] = useState<AttendeeTicket[]>([]);
-  const [downloadingTicketId, setDownloadingTicketId] = useState<string | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [downloadingTicketId, setDownloadingTicketId] = useState<string | null>(
+    null
+  );
   const [downloadError, setDownloadError] = useState("");
 
   useEffect(() => {
-    setTickets(getAttendeeTickets());
+    let active = true;
+
+    async function loadTickets() {
+      try {
+        const supabase = createClient();
+
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
+
+        if (authError || !user) {
+          throw new Error("Your session has expired. Please log in again.");
+        }
+
+        const { data, error } = await supabase
+          .from("attendee_tickets")
+          .select("*")
+          .eq("status", "confirmed")
+          .order("created_at", { ascending: false });
+
+        if (error) {
+          throw error;
+        }
+
+        if (!active) return;
+
+        const mappedTickets: AttendeeTicket[] = (data ?? []).map(
+          (ticket) => ({
+            ticketId: ticket.ticket_id,
+            orderId: ticket.order_id,
+            eventId: ticket.event_id,
+            eventTitle: ticket.event_title,
+            attendeeName: ticket.attendee_name,
+            attendeeEmail: ticket.attendee_email,
+            ticketNumber: ticket.ticket_number,
+            quantity: ticket.quantity,
+            total: Number(ticket.total),
+            paymentMethod: ticket.payment_method,
+            status: "confirmed",
+            checkedIn: ticket.checked_in,
+            createdAt: ticket.created_at,
+          })
+        );
+
+        setTickets(mappedTickets);
+      } catch (error) {
+        console.error("My tickets loading failed:", error);
+
+        if (active) {
+          setLoadError(
+            "Unable to load your tickets. Please refresh the page and try again."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
+      }
+    }
+
+    loadTickets();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   async function handleDownload(ticket: AttendeeTicket) {
@@ -40,6 +106,7 @@ export default function MyTickets() {
       await downloadTicketPdf(ticket);
     } catch (error) {
       console.error("Ticket PDF download failed:", error);
+
       setDownloadError(
         `Could not generate the PDF for ticket ${ticket.ticketId}. Please try again.`
       );
@@ -88,7 +155,7 @@ export default function MyTickets() {
           </div>
 
           <span className="rounded-full bg-[#d8ff43]/10 px-3 py-1.5 text-sm font-bold text-[#d8ff43]">
-            {tickets.length} tickets
+            {loading ? "..." : `${tickets.length} tickets`}
           </span>
         </div>
 
@@ -101,7 +168,33 @@ export default function MyTickets() {
           </p>
         )}
 
-        {tickets.length === 0 ? (
+        {loading ? (
+          <div className="rounded-2xl border border-white/[0.08] bg-[#1b1b1b] p-12 text-center">
+            <LoaderCircle
+              size={28}
+              className="mx-auto animate-spin text-[#d8ff43]"
+            />
+            <p className="mt-4 text-sm text-white/45">
+              Loading your tickets...
+            </p>
+          </div>
+        ) : loadError ? (
+          <div
+            role="alert"
+            className="rounded-2xl border border-red-500/20 bg-red-500/5 p-10 text-center"
+          >
+            <XCircle
+              size={32}
+              className="mx-auto mb-4 text-red-400"
+            />
+            <h2 className="text-lg font-bold">
+              Tickets unavailable
+            </h2>
+            <p className="mt-2 text-sm text-red-300">
+              {loadError}
+            </p>
+          </div>
+        ) : tickets.length === 0 ? (
           <div className="rounded-2xl border border-dashed border-white/15 bg-[#1b1b1b] px-6 py-16 text-center">
             <Ticket
               size={38}
@@ -218,7 +311,10 @@ export default function MyTickets() {
                     >
                       {isDownloading ? (
                         <>
-                          <LoaderCircle size={17} className="animate-spin" />
+                          <LoaderCircle
+                            size={17}
+                            className="animate-spin"
+                          />
                           Generating PDF...
                         </>
                       ) : (
@@ -236,7 +332,7 @@ export default function MyTickets() {
         )}
 
         <p className="mt-10 text-center text-xs text-white/30">
-          Demo tickets · Stored locally in this browser.
+          Your tickets are securely loaded from your NIBIRU account.
         </p>
       </div>
     </main>

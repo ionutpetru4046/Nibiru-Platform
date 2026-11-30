@@ -2,7 +2,7 @@
 "use client";
 
 import { useState } from "react";
-import { ArrowUpRight, Menu, X } from "lucide-react";
+import { ArrowUpRight, Menu, Ticket, X } from "lucide-react";
 import Link from "next/link";
 
 const navigation = [
@@ -38,7 +38,7 @@ export default function Navbar() {
         </Link>
 
         {/* Desktop navigation */}
-        <div className="hidden items-center gap-6 xl:flex">
+        <div className="hidden items-center gap-5 xl:flex">
           {navigation.map((item) => (
             <Link
               key={item.label}
@@ -54,8 +54,16 @@ export default function Navbar() {
         {/* Desktop account actions */}
         <div className="hidden shrink-0 items-center gap-2 xl:flex">
           <Link
+            href="/account/tickets"
+            className="flex items-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-semibold text-white/80 transition-all hover:border-[#d8ff43]/60 hover:text-[#d8ff43]"
+          >
+            <Ticket size={16} />
+            My Tickets
+          </Link>
+
+          <Link
             href="/login"
-            className="rounded-full px-4 py-3 text-sm font-semibold text-white/70 transition-colors hover:text-[#d8ff43]"
+            className="rounded-full px-3 py-3 text-sm font-semibold text-white/70 transition-colors hover:text-[#d8ff43]"
           >
             Log in
           </Link>
@@ -87,7 +95,7 @@ export default function Navbar() {
           aria-hidden={!isOpen}
           className={`absolute left-0 right-0 top-full overflow-hidden border-b border-white/[0.08] bg-[#111111] transition-all duration-300 ease-in-out xl:hidden ${
             isOpen
-              ? "visible max-h-[620px] opacity-100"
+              ? "visible max-h-[700px] opacity-100"
               : "invisible max-h-0 opacity-0"
           }`}
         >
@@ -103,6 +111,17 @@ export default function Navbar() {
                 {item.label}
               </Link>
             ))}
+
+            <Link
+              href="/account/tickets"
+              onClick={closeMenu}
+              tabIndex={isOpen ? 0 : -1}
+              className="flex items-center gap-3 rounded-xl border border-[#d8ff43]/20 bg-[#d8ff43]/[0.06] px-4 py-3.5 text-sm font-semibold text-[#d8ff43] transition-colors hover:bg-[#d8ff43]/10"
+            >
+              <Ticket size={17} />
+              My Tickets
+              <ArrowUpRight size={15} className="ml-auto" />
+            </Link>
 
             <div className="mt-3 grid grid-cols-2 gap-3 border-t border-white/[0.08] pt-5">
               <Link

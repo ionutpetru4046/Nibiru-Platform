@@ -3,6 +3,7 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -11,21 +12,24 @@ import {
   LockKeyhole,
   Mail,
 } from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
+  const router = useRouter();
+
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [rememberMe, setRememberMe] = useState(false);
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setSuccess(false);
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError("Please enter a valid email address.");
       return;
     }
@@ -35,7 +39,33 @@ export default function LoginPage() {
       return;
     }
 
-    setSuccess(true);
+    setIsLoading(true);
+
+    try {
+      const supabase = createClient();
+
+      const { error: loginError } =
+        await supabase.auth.signInWithPassword({
+          email: normalizedEmail,
+          password,
+        });
+
+      if (loginError) {
+        setError(
+          loginError.message === "Invalid login credentials"
+            ? "Invalid email or password."
+            : loginError.message
+        );
+        return;
+      }
+
+      router.replace("/account");
+      router.refresh();
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   const inputClass =
@@ -74,14 +104,19 @@ export default function LoginPage() {
           className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#171717] p-6 shadow-2xl sm:p-8"
         >
           <div>
-            <label htmlFor="email" className="mb-2 block text-xs font-semibold text-white/70">
+            <label
+              htmlFor="email"
+              className="mb-2 block text-xs font-semibold text-white/70"
+            >
               Email address
             </label>
+
             <div className="relative">
               <Mail
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
                 size={18}
               />
+
               <input
                 id="email"
                 type="email"
@@ -97,14 +132,19 @@ export default function LoginPage() {
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-2 block text-xs font-semibold text-white/70">
+            <label
+              htmlFor="password"
+              className="mb-2 block text-xs font-semibold text-white/70"
+            >
               Password
             </label>
+
             <div className="relative">
               <LockKeyhole
                 className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
                 size={18}
               />
+
               <input
                 id="password"
                 type={showPassword ? "text" : "password"}
@@ -115,6 +155,7 @@ export default function LoginPage() {
                 placeholder="Enter your password"
                 className={inputClass}
               />
+
               <button
                 type="button"
                 onClick={() => setShowPassword((current) => !current)}
@@ -126,22 +167,6 @@ export default function LoginPage() {
             </div>
           </div>
 
-          <div className="flex items-center justify-between gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-xs text-white/50">
-              <input
-                type="checkbox"
-                checked={rememberMe}
-                onChange={(event) => setRememberMe(event.target.checked)}
-                className="h-4 w-4 accent-[#d8ff43]"
-              />
-              Remember me
-            </label>
-
-            <span className="text-xs text-white/30" title="Available after Supabase integration">
-              Forgot password?
-            </span>
-          </div>
-
           {error && (
             <p
               role="alert"
@@ -151,25 +176,17 @@ export default function LoginPage() {
             </p>
           )}
 
-          {success && (
-            <p
-              role="status"
-              className="rounded-xl border border-[#d8ff43]/20 bg-[#d8ff43]/[0.08] px-4 py-3 text-sm text-[#d8ff43]"
-            >
-              Demo form validated successfully. Real login will be enabled with Supabase.
-            </p>
-          )}
-
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#d8ff43] px-6 py-4 text-sm font-black text-black transition hover:bg-white"
+            disabled={isLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#d8ff43] px-6 py-4 text-sm font-black text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Log in
-            <ArrowUpRight size={17} />
+            {isLoading ? "Logging in..." : "Log in"}
+            {!isLoading && <ArrowUpRight size={17} />}
           </button>
 
           <p className="text-center text-xs leading-5 text-white/30">
-            Demo login only. No credentials are stored or authenticated.
+            Secure attendee authentication powered by Supabase.
           </p>
         </form>
 

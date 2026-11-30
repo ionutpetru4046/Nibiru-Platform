@@ -3,27 +3,46 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { ArrowLeft, ArrowUpRight, LockKeyhole, Mail, UserRound } from "lucide-react";
+import { useRouter } from "next/navigation";
+import {
+  ArrowLeft,
+  ArrowUpRight,
+  LockKeyhole,
+  Mail,
+  UserRound,
+} from "lucide-react";
+import { createClient } from "@/lib/supabase/client";
 
 export default function SignupPage() {
+  const router = useRouter();
+
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmPassword, setConfirmPassword] = useState("");
   const [error, setError] = useState("");
-  const [success, setSuccess] = useState(false);
+  const [success, setSuccess] = useState("");
+  const [isLoading, setIsLoading] = useState(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setError("");
-    setSuccess(false);
+    setSuccess("");
 
-    if (name.trim().length < 2) {
+    const normalizedName = name.trim();
+    const normalizedEmail = email.trim().toLowerCase();
+
+    if (normalizedName.length < 2) {
       setError("Please enter your full name.");
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+    if (normalizedName.length > 100) {
+      setError("Your name must be under 100 characters.");
+      return;
+    }
+
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
       setError("Please enter a valid email address.");
       return;
     }
@@ -38,7 +57,42 @@ export default function SignupPage() {
       return;
     }
 
-    setSuccess(true);
+    setIsLoading(true);
+
+    try {
+      const supabase = createClient();
+
+      const { data, error: signupError } = await supabase.auth.signUp({
+        email: normalizedEmail,
+        password,
+        options: {
+          emailRedirectTo: `${window.location.origin}/auth/confirm?next=/account`,
+          data: {
+            full_name: normalizedName,
+            role: "attendee",
+          },
+        },
+      });
+
+      if (signupError) {
+        setError(signupError.message);
+        return;
+      }
+
+      if (data.session) {
+        router.replace("/account");
+        router.refresh();
+        return;
+      }
+
+      setSuccess(
+        "Your account has been created. Please check your email to confirm your address before logging in."
+      );
+    } catch {
+      setError("Something went wrong. Please try again.");
+    } finally {
+      setIsLoading(false);
+    }
   }
 
   const inputClass =
@@ -77,11 +131,19 @@ export default function SignupPage() {
           className="space-y-5 rounded-2xl border border-white/[0.08] bg-[#171717] p-6 shadow-2xl sm:p-8"
         >
           <div>
-            <label htmlFor="name" className="mb-2 block text-xs font-semibold text-white/70">
+            <label
+              htmlFor="name"
+              className="mb-2 block text-xs font-semibold text-white/70"
+            >
               Full name
             </label>
+
             <div className="relative">
-              <UserRound className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" size={18} />
+              <UserRound
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
+                size={18}
+              />
+
               <input
                 id="name"
                 type="text"
@@ -97,11 +159,19 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label htmlFor="email" className="mb-2 block text-xs font-semibold text-white/70">
+            <label
+              htmlFor="email"
+              className="mb-2 block text-xs font-semibold text-white/70"
+            >
               Email address
             </label>
+
             <div className="relative">
-              <Mail className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" size={18} />
+              <Mail
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
+                size={18}
+              />
+
               <input
                 id="email"
                 type="email"
@@ -117,11 +187,19 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label htmlFor="password" className="mb-2 block text-xs font-semibold text-white/70">
+            <label
+              htmlFor="password"
+              className="mb-2 block text-xs font-semibold text-white/70"
+            >
               Password
             </label>
+
             <div className="relative">
-              <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" size={18} />
+              <LockKeyhole
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
+                size={18}
+              />
+
               <input
                 id="password"
                 type="password"
@@ -137,11 +215,19 @@ export default function SignupPage() {
           </div>
 
           <div>
-            <label htmlFor="confirmPassword" className="mb-2 block text-xs font-semibold text-white/70">
+            <label
+              htmlFor="confirmPassword"
+              className="mb-2 block text-xs font-semibold text-white/70"
+            >
               Confirm password
             </label>
+
             <div className="relative">
-              <LockKeyhole className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30" size={18} />
+              <LockKeyhole
+                className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
+                size={18}
+              />
+
               <input
                 id="confirmPassword"
                 type="password"
@@ -157,33 +243,43 @@ export default function SignupPage() {
           </div>
 
           {error && (
-            <p role="alert" className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400">
+            <p
+              role="alert"
+              className="rounded-xl border border-red-500/20 bg-red-500/10 px-4 py-3 text-sm text-red-400"
+            >
               {error}
             </p>
           )}
 
           {success && (
-            <p role="status" className="rounded-xl border border-[#d8ff43]/20 bg-[#d8ff43]/[0.08] px-4 py-3 text-sm text-[#d8ff43]">
-              Demo form validated successfully. Real account creation will be enabled with Supabase.
+            <p
+              role="status"
+              className="rounded-xl border border-[#d8ff43]/20 bg-[#d8ff43]/[0.08] px-4 py-3 text-sm leading-6 text-[#d8ff43]"
+            >
+              {success}
             </p>
           )}
 
           <button
             type="submit"
-            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#d8ff43] px-6 py-4 text-sm font-black text-black transition hover:bg-white"
+            disabled={isLoading}
+            className="flex w-full items-center justify-center gap-2 rounded-full bg-[#d8ff43] px-6 py-4 text-sm font-black text-black transition hover:bg-white disabled:cursor-not-allowed disabled:opacity-60"
           >
-            Create account
-            <ArrowUpRight size={17} />
+            {isLoading ? "Creating account..." : "Create account"}
+            {!isLoading && <ArrowUpRight size={17} />}
           </button>
 
           <p className="text-center text-xs leading-5 text-white/30">
-            Demo registration only. No account or password is stored.
+            Secure attendee registration powered by Supabase.
           </p>
         </form>
 
         <p className="mt-7 text-center text-sm text-white/45">
           Already have an account?{" "}
-          <Link href="/login" className="font-bold text-[#d8ff43] transition hover:text-white">
+          <Link
+            href="/login"
+            className="font-bold text-[#d8ff43] transition hover:text-white"
+          >
             Log in
           </Link>
         </p>

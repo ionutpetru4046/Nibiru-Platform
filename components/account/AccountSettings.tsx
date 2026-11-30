@@ -10,75 +10,138 @@ import {
   Save,
   UserRound,
 } from "lucide-react";
-import {
-  getAttendeeTickets,
-  type AttendeeTicket,
-} from "@/lib/organizer/attendee-store";
+
+import { createClient } from "@/lib/supabase/client";
 import AccountNavigation from "@/components/account/AccountNavigation";
-
-const PROFILE_KEY = "nibiru-attendee-profile";
-
-type AttendeeProfile = {
-  name: string;
-  email: string;
-};
 
 export default function AccountSettings() {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
+
   const [error, setError] = useState("");
   const [saved, setSaved] = useState(false);
+
   const [isLoaded, setIsLoaded] = useState(false);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
-    const tickets: AttendeeTicket[] = getAttendeeTickets();
+    let active = true;
 
-    let storedProfile: AttendeeProfile | null = null;
+    async function loadProfile() {
+      try {
+        const supabase = createClient();
 
-    try {
-      const stored = localStorage.getItem(PROFILE_KEY);
-      storedProfile = stored ? JSON.parse(stored) : null;
-    } catch {
-      storedProfile = null;
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
+
+        if (authError || !user) {
+          throw new Error("Your session has expired. Please log in again.");
+        }
+
+        const { data: profile, error: profileError } = await supabase
+          .from("attendee_profiles")
+          .select("full_name")
+          .eq("id", user.id)
+          .maybeSingle();
+
+        if (profileError) {
+          throw profileError;
+        }
+
+        if (!active) return;
+
+        setName(
+          profile?.full_name ??
+            user.user_metadata?.full_name ??
+            user.email?.split("@")[0] ??
+            ""
+        );
+
+        setEmail(user.email ?? "");
+      } catch (error) {
+        console.error("Account profile loading failed:", error);
+
+        if (active) {
+          setError(
+            "Unable to load your profile. Please refresh the page and try again."
+          );
+        }
+      } finally {
+        if (active) {
+          setIsLoaded(true);
+        }
+      }
     }
 
-    setName(
-      storedProfile?.name ?? tickets[0]?.attendeeName ?? ""
-    );
-    setEmail(
-      storedProfile?.email ?? tickets[0]?.attendeeEmail ?? ""
-    );
-    setIsLoaded(true);
+    loadProfile();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+
     setError("");
     setSaved(false);
 
     const normalizedName = name.trim();
-    const normalizedEmail = email.trim().toLowerCase();
 
     if (normalizedName.length < 2) {
       setError("Please enter your full name.");
       return;
     }
 
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)) {
-      setError("Please enter a valid email address.");
-      return;
+    setIsSaving(true);
+
+    try {
+      const supabase = createClient();
+
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
+
+      if (authError || !user) {
+        throw new Error("Your session has expired. Please log in again.");
+      }
+
+      const { data, error: updateError } = await supabase
+        .from("attendee_profiles")
+        .update({
+          full_name: normalizedName,
+          updated_at: new Date().toISOString(),
+        })
+        .eq("id", user.id)
+        .select("id")
+        .maybeSingle();
+
+      if (updateError) {
+        throw updateError;
+      }
+
+      if (!data) {
+        throw new Error(
+          "Your profile could not be updated. Please contact support."
+        );
+      }
+
+      setName(normalizedName);
+      setSaved(true);
+    } catch (error) {
+      console.error("Account profile update failed:", error);
+
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Unable to save your profile. Please try again."
+      );
+    } finally {
+      setIsSaving(false);
     }
-
-    const profile: AttendeeProfile = {
-      name: normalizedName,
-      email: normalizedEmail,
-    };
-
-    localStorage.setItem(PROFILE_KEY, JSON.stringify(profile));
-
-    setName(normalizedName);
-    setEmail(normalizedEmail);
-    setSaved(true);
   }
 
   return (
@@ -98,9 +161,11 @@ export default function AccountSettings() {
           <p className="mb-3 text-xs font-bold uppercase tracking-[0.2em] text-[#d8ff43]">
             Participant account
           </p>
+
           <h1 className="text-4xl font-black tracking-tight md:text-5xl">
             Account settings<span className="text-[#d8ff43]">.</span>
           </h1>
+
           <p className="mt-3 text-sm text-white/45">
             Manage your personal information.
           </p>
@@ -111,6 +176,7 @@ export default function AccountSettings() {
             <div className="flex h-11 w-11 items-center justify-center rounded-xl bg-[#d8ff43]/10">
               <UserRound className="text-[#d8ff43]" size={21} />
             </div>
+
             <div>
               <h2 className="font-bold">Personal information</h2>
               <p className="mt-1 text-xs text-white/40">
@@ -132,21 +198,25 @@ export default function AccountSettings() {
                 >
                   Full name
                 </label>
+
                 <div className="relative">
                   <UserRound
                     size={17}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
                   />
+
                   <input
                     id="account-name"
                     value={name}
                     onChange={(event) => {
                       setName(event.target.value);
                       setSaved(false);
+                      setError("");
                     }}
                     placeholder="Your full name"
                     autoComplete="name"
-                    className="w-full rounded-xl border border-white/10 bg-[#111111] py-4 pl-11 pr-4 text-sm outline-none transition placeholder:text-white/25 focus:border-[#d8ff43]/60"
+                    disabled={isSaving}
+                    className="w-full rounded-xl border border-white/10 bg-[#111111] py-4 pl-11 pr-4 text-sm outline-none transition placeholder:text-white/25 focus:border-[#d8ff43]/60 disabled:opacity-60"
                   />
                 </div>
               </div>
@@ -158,28 +228,33 @@ export default function AccountSettings() {
                 >
                   Email address
                 </label>
+
                 <div className="relative">
                   <Mail
                     size={17}
                     className="absolute left-4 top-1/2 -translate-y-1/2 text-white/30"
                   />
+
                   <input
                     id="account-email"
                     type="email"
                     value={email}
-                    onChange={(event) => {
-                      setEmail(event.target.value);
-                      setSaved(false);
-                    }}
-                    placeholder="you@example.com"
-                    autoComplete="email"
-                    className="w-full rounded-xl border border-white/10 bg-[#111111] py-4 pl-11 pr-4 text-sm outline-none transition placeholder:text-white/25 focus:border-[#d8ff43]/60"
+                    readOnly
+                    disabled
+                    className="w-full cursor-not-allowed rounded-xl border border-white/10 bg-[#111111] py-4 pl-11 pr-4 text-sm text-white/50 outline-none"
                   />
                 </div>
+
+                <p className="mt-2 text-xs text-white/35">
+                  Your email is managed by your NIBIRU login account.
+                </p>
               </div>
 
               {error && (
-                <p role="alert" className="text-sm text-red-400">
+                <p
+                  role="alert"
+                  className="text-sm text-red-400"
+                >
                   {error}
                 </p>
               )}
@@ -196,18 +271,18 @@ export default function AccountSettings() {
 
               <button
                 type="submit"
-                className="inline-flex items-center gap-2 rounded-xl bg-[#d8ff43] px-6 py-3.5 text-sm font-bold text-black transition hover:bg-[#c8ef35]"
+                disabled={isSaving || !name.trim()}
+                className="inline-flex items-center gap-2 rounded-xl bg-[#d8ff43] px-6 py-3.5 text-sm font-bold text-black transition hover:bg-[#c8ef35] disabled:cursor-not-allowed disabled:opacity-60"
               >
                 <Save size={16} />
-                Save changes
+                {isSaving ? "Saving..." : "Save changes"}
               </button>
             </form>
           )}
         </section>
 
         <p className="mt-8 text-xs text-white/30">
-          Demo profile · Changes are stored locally in this browser.
-          Email changes do not update previously issued tickets.
+          Your participant profile is stored securely in your NIBIRU account.
         </p>
       </div>
     </main>

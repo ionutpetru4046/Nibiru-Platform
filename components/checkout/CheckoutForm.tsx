@@ -3,9 +3,13 @@
 
 import { useRef, useState, type FormEvent } from "react";
 import { useRouter } from "next/navigation";
-import { ArrowRight, LoaderCircle, LockKeyhole } from "lucide-react";
+import {
+  ArrowRight,
+  LoaderCircle,
+  LockKeyhole,
+} from "lucide-react";
 
-import { addAttendeeOrder } from "@/lib/organizer/attendee-store";
+import { createClient } from "@/lib/supabase/client";
 import { recordTicketSale } from "@/lib/organizer/event-store";
 import { clearCheckoutAccess } from "@/lib/organizer/checkout-access";
 
@@ -32,7 +36,7 @@ export default function CheckoutForm({
 
   const submissionStarted = useRef(false);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
 
     if (submissionStarted.current) return;
@@ -52,63 +56,128 @@ export default function CheckoutForm({
       return;
     }
 
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setError("Invalid ticket quantity.");
+      return;
+    }
+
+    if (!Number.isFinite(total) || total < 0) {
+      setError("Invalid order total.");
+      return;
+    }
+
     submissionStarted.current = true;
     setIsProcessing(true);
 
-    window.setTimeout(() => {
-      try {
-        const saleResult = recordTicketSale(eventId, quantity);
+    try {
+      const supabase = createClient();
 
-        if (!saleResult.success) {
-          submissionStarted.current = false;
-          setIsProcessing(false);
-          setError(saleResult.error);
-          return;
-        }
+      const {
+        data: { user },
+        error: authError,
+      } = await supabase.auth.getUser();
 
-        const orderId = `NIBIRU-${Date.now().toString().slice(-8)}`;
-
-        const ticket = {
-          orderId,
-          eventId,
-          eventTitle,
-          attendeeName: normalizedName,
-          attendeeEmail: normalizedEmail,
-          quantity,
-          total,
-          paymentMethod,
-          status: "confirmed",
-          createdAt: new Date().toISOString(),
-        };
-
-        addAttendeeOrder({
-          orderId: ticket.orderId,
-          eventId: ticket.eventId,
-          eventTitle: ticket.eventTitle,
-          attendeeName: ticket.attendeeName,
-          attendeeEmail: ticket.attendeeEmail,
-          quantity: ticket.quantity,
-          total: ticket.total,
-          paymentMethod: ticket.paymentMethod,
-          createdAt: ticket.createdAt,
-        });
-
-        sessionStorage.setItem(
-          `nibiru-order-${orderId}`,
-          JSON.stringify(ticket),
-        );
-
-        clearCheckoutAccess(eventId, quantity);
-
-        router.push(`/confirmation/${orderId}`);
-      } catch {
-        submissionStarted.current = false;
-        setIsProcessing(false);
-        setError(
-          "We couldn't complete your order. Please try again.",
+      if (authError || !user) {
+        throw new Error(
+          "Your session has expired. Please log in again."
         );
       }
-    }, 1200);
+
+      if (
+        !user.email ||
+        user.email.trim().toLowerCase() !== normalizedEmail
+      ) {
+        throw new Error(
+          "Please use the email address associated with your account."
+        );
+      }
+
+      const { data: profile, error: profileError } = await supabase
+        .from("attendee_profiles")
+        .select("full_name")
+        .eq("id", user.id)
+        .maybeSingle();
+
+      if (profileError) {
+        throw profileError;
+      }
+
+      if (!profile) {
+        throw new Error(
+          "Your participant profile could not be found. Please contact support."
+        );
+      }
+
+      const saleResult = recordTicketSale(eventId, quantity);
+
+      if (!saleResult.success) {
+        throw new Error(saleResult.error);
+      }
+
+      const orderId = `NIBIRU-${Date.now().toString().slice(-8)}`;
+      const createdAt = new Date().toISOString();
+
+      const ticketRows = Array.from(
+        { length: quantity },
+        (_, index) => ({
+          user_id: user.id,
+          ticket_id: `${orderId}-${String(index + 1).padStart(2, "0")}`,
+          order_id: orderId,
+          event_id: eventId,
+          event_title: eventTitle,
+          attendee_name: normalizedName,
+          attendee_email: normalizedEmail,
+          ticket_number: index + 1,
+          quantity,
+          total,
+          payment_method: paymentMethod,
+          status: "confirmed",
+          checked_in: false,
+          created_at: createdAt,
+        })
+      );
+
+      const { error: insertError } = await supabase
+        .from("attendee_tickets")
+        .insert(ticketRows);
+
+      if (insertError) {
+        throw insertError;
+      }
+
+      const order = {
+        orderId,
+        eventId,
+        eventTitle,
+        attendeeName: normalizedName,
+        attendeeEmail: normalizedEmail,
+        quantity,
+        total,
+        paymentMethod,
+        status: "confirmed",
+        createdAt,
+      };
+
+      sessionStorage.setItem(
+        `nibiru-order-${orderId}`,
+        JSON.stringify(order)
+      );
+
+      clearCheckoutAccess(eventId, quantity);
+
+      router.push(`/confirmation/${orderId}`);
+    } catch (caughtError) {
+      console.error("Checkout failed:", caughtError);
+
+      setError(
+        caughtError instanceof Error
+          ? caughtError.message
+          : "We couldn't complete your order. Please try again."
+      );
+
+      submissionStarted.current = false;
+      setIsProcessing(false);
+    }
   }
 
   return (
@@ -120,6 +189,7 @@ export default function CheckoutForm({
         >
           Full name
         </label>
+
         <input
           id="attendee-name"
           type="text"
@@ -140,6 +210,7 @@ export default function CheckoutForm({
         >
           Email address
         </label>
+
         <input
           id="attendee-email"
           type="email"
@@ -150,13 +221,16 @@ export default function CheckoutForm({
           placeholder="you@example.com"
           className="w-full rounded-xl border border-white/10 bg-[#111111] px-4 py-3 text-white outline-none transition placeholder:text-white/25 focus:border-[#d8ff43]"
         />
+
         <p className="mt-2 text-xs text-white/35">
-          Your confirmation and digital ticket will be associated with this email.
+          Use the email address associated with your NIBIRU account.
         </p>
       </div>
 
       <div>
-        <p className="mb-3 text-sm text-white/70">Payment method</p>
+        <p className="mb-3 text-sm text-white/70">
+          Payment method
+        </p>
 
         <div className="grid gap-3 sm:grid-cols-2">
           <label className="flex cursor-pointer items-center gap-3 rounded-xl border border-white/10 bg-[#111111] p-4 has-[:checked]:border-[#d8ff43]">

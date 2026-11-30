@@ -12,46 +12,118 @@ import {
   Ticket,
   UserRound,
 } from "lucide-react";
-import {
-  getAttendeeTickets,
-  type AttendeeTicket,
-} from "@/lib/organizer/attendee-store";
+
+import { createClient } from "@/lib/supabase/client";
+import type { AttendeeTicket } from "@/lib/organizer/attendee-store";
 import AccountNavigation from "@/components/account/AccountNavigation";
 
 type AttendeeProfile = {
-  name?: string;
-  email?: string;
+  name: string;
+  email: string;
 };
 
 export default function AccountDashboard() {
   const [tickets, setTickets] = useState<AttendeeTicket[]>([]);
   const [profile, setProfile] = useState<AttendeeProfile | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
-  // Load browser data only after hydration.
   useEffect(() => {
-    setTickets(getAttendeeTickets());
+    let active = true;
 
-    try {
-      const stored = localStorage.getItem("nibiru-attendee-profile");
+    async function loadAccountData() {
+      const supabase = createClient();
 
-      if (stored) {
-        const parsed = JSON.parse(stored) as AttendeeProfile;
-        setProfile(parsed);
+      try {
+        const {
+          data: { user },
+          error: authError,
+        } = await supabase.auth.getUser();
+
+        if (authError || !user) {
+          throw new Error("Unable to load your authenticated account.");
+        }
+
+        const [profileResult, ticketsResult] = await Promise.all([
+          supabase
+            .from("attendee_profiles")
+            .select("full_name")
+            .eq("id", user.id)
+            .maybeSingle(),
+
+          supabase
+            .from("attendee_tickets")
+            .select("*")
+            .eq("status", "confirmed")
+            .order("created_at", { ascending: false }),
+        ]);
+
+        if (profileResult.error) {
+          throw profileResult.error;
+        }
+
+        if (ticketsResult.error) {
+          throw ticketsResult.error;
+        }
+
+        if (!active) return;
+
+        const fullName =
+          profileResult.data?.full_name?.trim() ||
+          user.user_metadata?.full_name?.trim() ||
+          "Guest";
+
+        setProfile({
+          name: fullName,
+          email: user.email ?? "",
+        });
+
+        const mappedTickets: AttendeeTicket[] = (
+          ticketsResult.data ?? []
+        ).map((ticket) => ({
+          ticketId: ticket.ticket_id,
+          orderId: ticket.order_id,
+          eventId: ticket.event_id,
+          eventTitle: ticket.event_title,
+          attendeeName: ticket.attendee_name,
+          attendeeEmail: ticket.attendee_email,
+          ticketNumber: ticket.ticket_number,
+          quantity: ticket.quantity,
+          total: Number(ticket.total),
+          paymentMethod: ticket.payment_method,
+          status: "confirmed",
+          checkedIn: ticket.checked_in,
+          createdAt: ticket.created_at,
+        }));
+
+        setTickets(mappedTickets);
+      } catch (error) {
+        console.error("Account dashboard loading failed:", error);
+
+        if (active) {
+          setLoadError(
+            "Unable to load your account data. Please try again."
+          );
+        }
+      } finally {
+        if (active) {
+          setLoading(false);
+        }
       }
-    } catch {
-      setProfile(null);
     }
+
+    loadAccountData();
+
+    return () => {
+      active = false;
+    };
   }, []);
 
   const attendeeName =
-    profile?.name?.trim() ||
-    tickets[0]?.attendeeName ||
-    "Guest";
+    profile?.name || tickets[0]?.attendeeName || "Guest";
 
   const attendeeEmail =
-    profile?.email?.trim() ||
-    tickets[0]?.attendeeEmail ||
-    "No tickets yet";
+    profile?.email || tickets[0]?.attendeeEmail || "No tickets yet";
 
   const orders = useMemo(() => {
     const grouped = new Map<string, AttendeeTicket[]>();
@@ -84,6 +156,29 @@ export default function AccountDashboard() {
   const checkedInCount = tickets.filter(
     (ticket) => ticket.checkedIn
   ).length;
+
+  const stats = [
+    {
+      label: "Total tickets",
+      value: tickets.length,
+      icon: Ticket,
+    },
+    {
+      label: "Total orders",
+      value: orders.length,
+      icon: CalendarDays,
+    },
+    {
+      label: "Total spent",
+      value: `€${totalSpent.toFixed(2)}`,
+      icon: ArrowUpRight,
+    },
+    {
+      label: "Checked in",
+      value: checkedInCount,
+      icon: CheckCircle2,
+    },
+  ];
 
   return (
     <main className="min-h-screen bg-[#111111] px-5 py-10 text-white md:px-10">
@@ -124,28 +219,7 @@ export default function AccountDashboard() {
         </div>
 
         <div className="mb-10 grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          {[
-            {
-              label: "Total tickets",
-              value: tickets.length,
-              icon: Ticket,
-            },
-            {
-              label: "Total orders",
-              value: orders.length,
-              icon: CalendarDays,
-            },
-            {
-              label: "Total spent",
-              value: `€${totalSpent.toFixed(2)}`,
-              icon: ArrowUpRight,
-            },
-            {
-              label: "Checked in",
-              value: checkedInCount,
-              icon: CheckCircle2,
-            },
-          ].map((stat) => {
+          {stats.map((stat) => {
             const Icon = stat.icon;
 
             return (
@@ -154,11 +228,15 @@ export default function AccountDashboard() {
                 className="rounded-2xl border border-white/[0.08] bg-[#1b1b1b] p-6"
               >
                 <div className="mb-5 flex items-center justify-between">
-                  <p className="text-sm text-white/45">{stat.label}</p>
+                  <p className="text-sm text-white/45">
+                    {stat.label}
+                  </p>
                   <Icon size={19} className="text-[#d8ff43]" />
                 </div>
 
-                <p className="text-3xl font-black">{stat.value}</p>
+                <p className="text-3xl font-black">
+                  {loading ? "—" : stat.value}
+                </p>
               </div>
             );
           })}
@@ -174,11 +252,19 @@ export default function AccountDashboard() {
             </div>
 
             <span className="rounded-full border border-white/10 px-3 py-1 text-xs text-white/50">
-              {orders.length} orders
+              {loading ? "..." : `${orders.length} orders`}
             </span>
           </div>
 
-          {orders.length === 0 ? (
+          {loading ? (
+            <div className="rounded-2xl border border-white/[0.08] bg-[#1b1b1b] p-10 text-center text-sm text-white/50">
+              Loading your tickets...
+            </div>
+          ) : loadError ? (
+            <div className="rounded-2xl border border-red-400/20 bg-red-400/5 p-8 text-center text-sm text-red-300">
+              {loadError}
+            </div>
+          ) : orders.length === 0 ? (
             <div className="rounded-2xl border border-dashed border-white/15 bg-[#1b1b1b] px-6 py-16 text-center">
               <Ticket
                 size={36}
@@ -273,7 +359,7 @@ export default function AccountDashboard() {
 
         <div className="mt-10 flex items-center gap-2 text-xs text-white/30">
           <Clock size={14} />
-          Demo account — data is stored in this browser.
+          Your account data is securely loaded from NIBIRU.
         </div>
       </div>
     </main>
