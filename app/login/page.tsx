@@ -3,7 +3,6 @@
 
 import { useState, type FormEvent } from "react";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
 import {
   ArrowLeft,
   ArrowUpRight,
@@ -15,7 +14,6 @@ import {
 import { createClient } from "@/lib/supabase/client";
 
 export default function LoginPage() {
-  const router = useRouter();
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -59,8 +57,8 @@ export default function LoginPage() {
         return;
       }
 
-      router.replace("/account");
-      router.refresh();
+      window.location.assign("/account");
+      return;
     } catch {
       setError("Something went wrong. Please try again.");
     } finally {
