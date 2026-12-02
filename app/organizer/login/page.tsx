@@ -29,6 +29,35 @@ export default function OrganizerLoginPage() {
           <LoginForm />
         </div>
 
+        <div className="mt-6 rounded-2xl border border-primary/30 bg-card p-6">
+          <h2 className="text-lg font-semibold">
+            Organizer Demo Account
+          </h2>
+          <p className="mt-1 text-xs text-muted-foreground">
+            For testing purposes only
+          </p>
+
+          <div className="mt-4 space-y-3 text-sm">
+            <div>
+              <p className="text-xs text-muted-foreground">Email</p>
+              <p className="font-medium break-all">
+                demo@nibiru-platform.com
+              </p>
+            </div>
+
+            <div>
+              <p className="text-xs text-muted-foreground">Password</p>
+              <p className="font-medium">
+                DemoPassword123!
+              </p>
+            </div>
+          </div>
+
+          <p className="mt-4 text-xs text-muted-foreground">
+            Log in at Organizer Portal to explore the Organizer Dashboard.
+          </p>
+        </div>
+
         <p className="mt-8 text-center text-xs text-muted-foreground">
           NIBIRU Demo Environment · Organizer access only
         </p>
