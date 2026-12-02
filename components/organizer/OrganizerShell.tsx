@@ -9,6 +9,7 @@ import {
   Radio,
   Ticket,
   Users,
+  Mail,
 } from "lucide-react";
 import { logout } from "@/lib/auth/actions";
 
@@ -45,13 +46,30 @@ const navigation = [
   },
 ];
 
+type OrganizerShellProps = {
+  children: React.ReactNode;
+  email: string;
+  role: "owner" | "organizer";
+};
+
 export default function OrganizerShell({
   children,
   email,
-}: {
-  children: React.ReactNode;
-  email: string;
-}) {
+  role,
+}: OrganizerShellProps) {
+  const visibleNavigation = [
+    ...navigation,
+    ...(role === "owner"
+      ? [
+          {
+            label: "Invitations",
+            href: "/organizer/invitations",
+            icon: Mail,
+          },
+        ]
+      : []),
+  ];
+
   return (
     <div className="min-h-screen bg-background lg:grid lg:grid-cols-[250px_1fr]">
       <aside className="border-b border-border bg-card p-5 lg:min-h-screen lg:border-b-0 lg:border-r lg:p-6">
@@ -74,7 +92,7 @@ export default function OrganizerShell({
         </div>
 
         <nav className="flex flex-wrap gap-2 lg:flex-col">
-          {navigation.map((item) => {
+          {visibleNavigation.map((item) => {
             const Icon = item.icon;
 
             return (

@@ -19,7 +19,7 @@ async function OrganizerGuard({
   }
 
   return (
-    <OrganizerShell email={session.email}>
+    <OrganizerShell email={session.email} role={session.role}>
       {children}
     </OrganizerShell>
   );
