@@ -1,8 +1,17 @@
+
+import Link from "next/link";
 import LoginForm from "@/components/organizer/LoginForm";
 
 export default function OrganizerLoginPage() {
   return (
-    <main className="flex min-h-screen items-center justify-center bg-background px-6 py-12">
+    <main className="relative flex min-h-screen items-center justify-center bg-background px-6 py-12">
+      <Link
+        href="/"
+        className="absolute left-6 top-6 inline-flex items-center gap-2 rounded-lg border border-border px-4 py-2 text-sm font-medium transition-colors hover:bg-muted"
+      >
+        ← Back to Homepage
+      </Link>
+
       <div className="w-full max-w-md">
         <div className="mb-10 text-center">
           <p className="text-sm font-semibold tracking-[0.3em] text-primary">

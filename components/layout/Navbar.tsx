@@ -12,6 +12,7 @@ const navigation = [
   { label: "Stories", href: "/stories" },
   { label: "Journal", href: "/journal" },
   { label: "For organizers", href: "/#organizers" },
+  { label: "Organizer Portal", href: "/organizer/login" },
 ];
 
 export default function Navbar() {
@@ -24,26 +25,26 @@ export default function Navbar() {
   return (
     <header className="sticky top-0 z-50 border-b border-white/[0.08] bg-[#111111]/95 backdrop-blur-xl">
       <nav
-        className="relative mx-auto flex h-[76px] max-w-[1440px] items-center justify-between px-5 md:px-10"
+        className="relative mx-auto flex h-[76px] max-w-[1440px] items-center justify-between gap-2 px-3 min-[900px]:gap-4 min-[900px]:px-6 min-[1200px]:px-10"
         aria-label="Main navigation"
       >
         {/* Brand */}
         <Link
           href="/"
           onClick={closeMenu}
-          className="shrink-0 text-2xl font-black tracking-[-1.8px] transition-opacity hover:opacity-80 md:text-3xl"
+          className="shrink-0 text-lg font-black tracking-[-1.2px] transition-opacity hover:opacity-80 min-[900px]:text-2xl min-[1200px]:text-3xl"
           aria-label="NIBIRU homepage"
         >
           Nibiru<span className="text-[#d8ff43]">.NextGen</span>
         </Link>
 
         {/* Desktop navigation */}
-        <div className="hidden items-center gap-5 xl:flex">
+        <div className="hidden min-w-0 flex-1 items-center justify-center gap-2 min-[780px]:flex min-[900px]:gap-3 min-[1200px]:gap-5">
           {navigation.map((item) => (
             <Link
               key={item.label}
               href={item.href}
-              className="group relative whitespace-nowrap py-2 text-[13px] font-medium text-white/60 transition-colors duration-200 hover:text-white"
+              className="group relative whitespace-nowrap py-2 text-[10px] font-medium text-white/60 transition-colors duration-200 hover:text-white min-[900px]:text-[11px] min-[1200px]:text-[13px]"
             >
               {item.label}
               <span className="absolute -bottom-1 left-0 h-[2px] w-0 bg-[#d8ff43] transition-all duration-300 group-hover:w-full" />
@@ -52,39 +53,39 @@ export default function Navbar() {
         </div>
 
         {/* Desktop account actions */}
-        <div className="hidden shrink-0 items-center gap-2 xl:flex">
+        <div className="hidden shrink-0 items-center gap-1 min-[780px]:flex min-[900px]:gap-2">
           <Link
             href="/account/tickets"
-            className="flex items-center gap-2 rounded-full border border-white/15 px-4 py-3 text-sm font-semibold text-white/80 transition-all hover:border-[#d8ff43]/60 hover:text-[#d8ff43]"
+            className="flex items-center gap-1 rounded-full border border-white/15 px-2 py-2 text-[10px] font-semibold text-white/80 transition-all hover:border-[#d8ff43]/60 hover:text-[#d8ff43] min-[900px]:gap-2 min-[900px]:px-3 min-[900px]:text-xs min-[1200px]:px-4"
           >
-            <Ticket size={16} />
+            <Ticket size={14} />
             My Tickets
           </Link>
 
           <Link
             href="/login"
-            className="rounded-full px-3 py-3 text-sm font-semibold text-white/70 transition-colors hover:text-[#d8ff43]"
+            className="rounded-full px-2 py-2 text-[10px] font-semibold text-white/70 transition-colors hover:text-[#d8ff43] min-[900px]:text-xs"
           >
             Log in
           </Link>
 
           <Link
             href="/signup"
-            className="flex items-center gap-2 rounded-full bg-[#d8ff43] px-5 py-3 text-xs font-bold text-black transition-all duration-200 hover:bg-white hover:shadow-[0_0_24px_rgba(216,255,67,0.15)]"
+            className="flex items-center gap-1 rounded-full bg-[#d8ff43] px-3 py-2 text-[10px] font-bold text-black transition-all duration-200 hover:bg-white min-[900px]:px-4 min-[900px]:text-xs"
           >
             Sign up
-            <ArrowUpRight size={15} />
+            <ArrowUpRight size={13} />
           </Link>
         </div>
 
-        {/* Mobile menu button */}
+        {/* Mobile menu button: below 780px only */}
         <button
           type="button"
           onClick={() => setIsOpen((current) => !current)}
           aria-label={isOpen ? "Close navigation" : "Open navigation"}
           aria-expanded={isOpen}
           aria-controls="mobile-navigation"
-          className="flex items-center justify-center rounded-full border border-white/10 p-3 text-white transition hover:border-[#d8ff43]/50 hover:text-[#d8ff43] xl:hidden"
+          className="flex items-center justify-center rounded-full border border-white/10 p-3 text-white transition hover:border-[#d8ff43]/50 hover:text-[#d8ff43] min-[780px]:hidden"
         >
           {isOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
@@ -93,13 +94,13 @@ export default function Navbar() {
         <div
           id="mobile-navigation"
           aria-hidden={!isOpen}
-          className={`absolute left-0 right-0 top-full overflow-hidden border-b border-white/[0.08] bg-[#111111] transition-all duration-300 ease-in-out xl:hidden ${
+          className={`absolute left-0 right-0 top-full overflow-hidden border-b border-white/[0.08] bg-[#111111] transition-all duration-300 ease-in-out min-[780px]:hidden ${
             isOpen
-              ? "visible max-h-[700px] opacity-100"
+              ? "visible max-h-[800px] opacity-100"
               : "invisible max-h-0 opacity-0"
           }`}
         >
-          <div className="flex flex-col gap-1 px-5 py-5 md:px-10">
+          <div className="flex flex-col gap-1 px-5 py-5">
             {navigation.map((item) => (
               <Link
                 key={item.label}
