@@ -1,14 +1,17 @@
-
 import { Suspense } from "react";
 import { redirect } from "next/navigation";
 import { getSession } from "@/lib/auth/session";
 import OrganizerShell from "@/components/organizer/OrganizerShell";
+import { connection } from "next/server";
 
 async function OrganizerGuard({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode;
-}>) {
+}) {
+
+  await connection();
+  
   const session = await getSession();
 
   if (!session) {
@@ -22,21 +25,23 @@ async function OrganizerGuard({
   );
 }
 
+function OrganizerLoading() {
+  return (
+    <main className="flex min-h-screen items-center justify-center bg-background">
+      <p className="text-sm text-muted-foreground">
+        Loading organizer workspace...
+      </p>
+    </main>
+  );
+}
+
 export default function OrganizerLayout({
   children,
-}: Readonly<{
+}: {
   children: React.ReactNode;
-}>) {
+}) {
   return (
-    <Suspense
-      fallback={
-        <main className="flex min-h-screen items-center justify-center bg-background">
-          <p className="text-sm text-muted-foreground">
-            Loading organizer workspace...
-          </p>
-        </main>
-      }
-    >
+    <Suspense fallback={<OrganizerLoading />}>
       <OrganizerGuard>{children}</OrganizerGuard>
     </Suspense>
   );

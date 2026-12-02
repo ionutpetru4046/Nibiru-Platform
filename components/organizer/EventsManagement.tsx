@@ -12,10 +12,8 @@ import {
   MoreHorizontal,
   ArrowUpRight,
 } from "lucide-react";
-import {
-  getOrganizerEvents,
-  type OrganizerEvent,
-} from "@/lib/organizer/event-store";
+import { getOrganizerEventsFromSupabase } from "@/lib/organizer/event-actions";
+import type { OrganizerEvent } from "@/lib/organizer/event-store";
 
 type EventStatus =
   | "All"
@@ -37,10 +35,41 @@ export default function EventsManagement() {
   const [search, setSearch] = useState("");
   const [activeFilter, setActiveFilter] = useState<EventStatus>("All");
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadError, setLoadError] = useState("");
 
   useEffect(() => {
-    setEvents(getOrganizerEvents());
-    setIsLoaded(true);
+    let isMounted = true;
+  
+    async function loadEvents() {
+      try {
+        const data = await getOrganizerEventsFromSupabase();
+  
+        if (isMounted) {
+          setEvents(data);
+          setLoadError("");
+        }
+      } catch (error) {
+        console.error("[NIBIRU] Events loading error:", error);
+  
+        if (isMounted) {
+          setLoadError(
+            error instanceof Error
+              ? error.message
+              : "Could not load events."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoaded(true);
+        }
+      }
+    }
+  
+    loadEvents();
+  
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
   const filteredEvents = useMemo(() => {
@@ -148,9 +177,13 @@ export default function EventsManagement() {
 
         <div className="divide-y divide-border">
           {!isLoaded ? (
-            <p className="p-12 text-center text-sm text-muted-foreground">
-              Loading events...
-            </p>
+             <p className="p-12 text-center text-sm text-muted-foreground">
+             Loading events...
+           </p>
+         ) : loadError ? (
+           <p className="p-12 text-center text-sm text-red-500">
+             {loadError}
+           </p>
           ) : filteredEvents.length > 0 ? (
             filteredEvents.map((event) => {
               const percentage =

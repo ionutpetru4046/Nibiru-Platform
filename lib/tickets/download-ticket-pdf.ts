@@ -34,6 +34,25 @@ export async function downloadTicketPdf(ticket: AttendeeTicket) {
     format: "a5",
   });
 
+  // Load Unicode font for Romanian characters
+  const fontResponse = await fetch("/fonts/Geist-Regular.ttf");
+
+  if (!fontResponse.ok) {
+    throw new Error("Could not load PDF font.");
+  }
+
+  const fontBuffer = await fontResponse.arrayBuffer();
+  const fontBytes = new Uint8Array(fontBuffer);
+
+  let fontBinary = "";
+
+  for (let i = 0; i < fontBytes.length; i++) {
+    fontBinary += String.fromCharCode(fontBytes[i]);
+  }
+
+  pdf.addFileToVFS("Geist-Regular.ttf", btoa(fontBinary));
+  pdf.addFont("Geist-Regular.ttf", "Geist", "normal");
+
   const pageWidth = 148;
   const dark = [17, 17, 17] as const;
   const lime = [216, 255, 67] as const;
@@ -83,7 +102,7 @@ export async function downloadTicketPdf(ticket: AttendeeTicket) {
 
   const detailsY = 64 + titleLines.length * 7 + 7;
 
-  pdf.setFont("helvetica", "normal");
+  pdf.setFont("Geist", "normal");
   pdf.setFontSize(9);
   pdf.setTextColor(70, 70, 70);
 
@@ -95,6 +114,7 @@ export async function downloadTicketPdf(ticket: AttendeeTicket) {
   pdf.addImage(qrImage, "PNG", 91, 73, 37, 37);
 
   pdf.setTextColor(...muted);
+  pdf.setFont("helvetica", "normal");
   pdf.setFontSize(7);
   pdf.text("SCAN AT EVENT ENTRANCE", 109.5, 114, {
     align: "center",
@@ -114,13 +134,16 @@ export async function downloadTicketPdf(ticket: AttendeeTicket) {
   pdf.text("TICKET", 85, 137);
 
   pdf.setTextColor(...dark);
+  pdf.setFont("Geist", "normal");
   pdf.setFontSize(10);
+
   pdf.text(
     pdf.splitTextToSize(ticket.attendeeName, 60),
     17,
     145
   );
 
+  pdf.setFont("helvetica", "normal");
   pdf.text(
     `${ticket.ticketNumber} / ${ticket.quantity}`,
     85,

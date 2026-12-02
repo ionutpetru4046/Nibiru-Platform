@@ -12,10 +12,11 @@ import {
   Save,
 } from "lucide-react";
 import {
-  getOrganizerEvent,
-  updateOrganizerEvent,
-  type OrganizerEvent,
-} from "@/lib/organizer/event-store";
+  getOrganizerEventFromSupabase,
+  updateOrganizerEventInSupabase,
+} from "@/lib/organizer/event-actions";
+
+import type { OrganizerEvent } from "@/lib/organizer/event-store";
 
 export default function EventDetails({ id }: { id: string }) {
 
@@ -25,31 +26,62 @@ export default function EventDetails({ id }: { id: string }) {
   const [error, setError] = useState("");
 
   useEffect(() => {
-    const storedEvent = getOrganizerEvent(id);
-    setEvent(storedEvent ?? null);
-    setLoading(false);
+    let isMounted = true;
+  
+    async function loadEvent() {
+      try {
+        const result = await getOrganizerEventFromSupabase(id);
+  
+        if (isMounted) {
+          setEvent(result);
+        }
+      } catch (error) {
+        console.error("[NIBIRU] Event loading failed:", error);
+  
+        if (isMounted) {
+          setError(
+            error instanceof Error
+              ? error.message
+              : "Could not load this event."
+          );
+        }
+      } finally {
+        if (isMounted) {
+          setLoading(false);
+        }
+      }
+    }
+  
+    setLoading(true);
+    loadEvent();
+  
+    return () => {
+      isMounted = false;
+    };
   }, [id]);
 
-  function handleSave(eventData: React.FormEvent<HTMLFormElement>) {
+  async function handleSave(
+    eventData: React.FormEvent<HTMLFormElement>
+  ) {
     eventData.preventDefault();
-
+  
     if (!event) return;
-
+  
     setSaving(true);
     setError("");
-
+  
     const formData = new FormData(eventData.currentTarget);
-
+  
     const updates = {
       name: String(formData.get("name") ?? "").trim(),
       description: String(formData.get("description") ?? "").trim(),
       category: String(formData.get("category") ?? ""),
-      date: String(formData.get("date") ?? ""),
+      date: String(formData.get("date") ?? "").trim(),
       location: String(formData.get("location") ?? "").trim(),
       venue: String(formData.get("venue") ?? "").trim(),
       image: String(formData.get("image") ?? "").trim(),
     };
-
+  
     if (
       !updates.name ||
       !updates.date ||
@@ -60,17 +92,28 @@ export default function EventDetails({ id }: { id: string }) {
       setSaving(false);
       return;
     }
-
-    const updatedEvent = updateOrganizerEvent(id, updates);
-
-    if (!updatedEvent) {
-      setError("Could not update this event.");
+  
+    try {
+      const updatedEvent = await updateOrganizerEventInSupabase(
+        id,
+        updates
+      );
+  
+      if (!updatedEvent) {
+        setError("Could not update this event.");
+        return;
+      }
+  
+      setEvent(updatedEvent);
+    } catch (error) {
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Could not update this event."
+      );
+    } finally {
       setSaving(false);
-      return;
     }
-
-    setEvent(updatedEvent);
-    setSaving(false);
   }
 
   if (loading) {

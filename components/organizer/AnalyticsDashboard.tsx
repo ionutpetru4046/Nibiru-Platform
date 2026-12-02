@@ -1,4 +1,3 @@
-
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
@@ -11,33 +10,58 @@ import {
   CalendarDays,
 } from "lucide-react";
 
-import {
-  getOrganizerEvents,
-  type OrganizerEvent,
-} from "@/lib/organizer/event-store";
-
-import {
-  getAttendeeTickets,
-  type AttendeeTicket,
-} from "@/lib/organizer/attendee-store";
+import { getOrganizerEventsFromSupabase } from "@/lib/organizer/event-actions";
+import { getOrganizerAnalyticsTickets } from "@/lib/organizer/analytics-actions";
+import type { OrganizerEvent } from "@/lib/organizer/event-store";
+import type { AnalyticsTicket } from "@/lib/organizer/analytics-actions";
 
 export default function AnalyticsDashboard() {
   const [events, setEvents] = useState<OrganizerEvent[]>([]);
-  const [tickets, setTickets] = useState<AttendeeTicket[]>([]);
+  const [tickets, setTickets] = useState<AnalyticsTicket[]>([]);
   const [isLoaded, setIsLoaded] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
 
   useEffect(() => {
-    setEvents(getOrganizerEvents());
-    setTickets(getAttendeeTickets());
-    setIsLoaded(true);
+    let isMounted = true;
+
+    async function loadAnalytics() {
+      try {
+        const [loadedEvents, loadedTickets] = await Promise.all([
+          getOrganizerEventsFromSupabase(),
+          getOrganizerAnalyticsTickets(),
+        ]);
+
+        if (!isMounted) return;
+
+        setEvents(loadedEvents);
+        setTickets(loadedTickets);
+      } catch (error) {
+        console.error("Failed to load analytics:", error);
+
+        if (isMounted) {
+          setLoadError("Unable to load analytics data. Please try again.");
+        }
+      } finally {
+        if (isMounted) {
+          setIsLoaded(true);
+        }
+      }
+    }
+
+    loadAnalytics();
+
+    return () => {
+      isMounted = false;
+    };
   }, []);
 
+  
   const analytics = useMemo(() => {
-    const orders = new Map<string, AttendeeTicket>();
+    const orders = new Map<string, AnalyticsTicket>();
 
     tickets.forEach((ticket) => {
-      if (!orders.has(ticket.orderId)) {
-        orders.set(ticket.orderId, ticket);
+      if (!orders.has(ticket.order_id)) {
+        orders.set(ticket.order_id, ticket);
       }
     });
 
@@ -47,7 +71,8 @@ export default function AnalyticsDashboard() {
     );
 
     const ticketsSold = tickets.length;
-    const checkedIn = tickets.filter((ticket) => ticket.checkedIn).length;
+    const checkedIn = tickets.filter((ticket) => ticket.checked_in).length;
+
     const totalCapacity = events.reduce(
       (total, event) => total + event.capacity,
       0,
@@ -63,15 +88,15 @@ export default function AnalyticsDashboard() {
 
     tickets.forEach((ticket) => {
       recordedSalesByEvent.set(
-        ticket.eventId,
-        (recordedSalesByEvent.get(ticket.eventId) ?? 0) + 1,
+        ticket.event_id,
+        (recordedSalesByEvent.get(ticket.event_id) ?? 0) + 1,
       );
     });
 
     orders.forEach((order) => {
       revenueByEvent.set(
-        order.eventId,
-        (revenueByEvent.get(order.eventId) ?? 0) + order.total,
+        order.event_id,
+        (revenueByEvent.get(order.event_id) ?? 0) + order.total,
       );
     });
 
@@ -97,6 +122,7 @@ export default function AnalyticsDashboard() {
       })),
     };
   }, [events, tickets]);
+
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat("en-IE", {
@@ -139,6 +165,14 @@ export default function AnalyticsDashboard() {
       </div>
     );
   }
+  
+  if (loadError) {
+    return (
+      <div className="rounded-xl border border-red-500/30 bg-card p-8">
+        <p className="text-sm text-red-400">{loadError}</p>
+      </div>
+    );
+  }
 
   return (
     <div className="space-y-8">
@@ -157,7 +191,7 @@ export default function AnalyticsDashboard() {
         </p>
 
         <p className="mt-3 text-xs text-muted-foreground">
-          Demo analytics · Based on data recorded in this browser
+        Live demo analytics · Based on Supabase records
         </p>
       </div>
 
@@ -171,9 +205,7 @@ export default function AnalyticsDashboard() {
               className="rounded-xl border border-border bg-card p-5"
             >
               <div className="flex items-center justify-between">
-                <p className="text-sm text-muted-foreground">
-                  {stat.label}
-                </p>
+                <p className="text-sm text-muted-foreground">{stat.label}</p>
                 <Icon size={19} className="text-[#d8ff43]" />
               </div>
 
@@ -199,12 +231,8 @@ export default function AnalyticsDashboard() {
           <div className="mt-6 space-y-5">
             <div>
               <div className="flex justify-between text-sm">
-                <span className="text-muted-foreground">
-                  Checked in
-                </span>
-                <span className="font-medium">
-                  {analytics.checkedIn}
-                </span>
+                <span className="text-muted-foreground">Checked in</span>
+                <span className="font-medium">{analytics.checkedIn}</span>
               </div>
 
               <div className="mt-2 h-2 overflow-hidden rounded-full bg-secondary">
@@ -216,21 +244,15 @@ export default function AnalyticsDashboard() {
             </div>
 
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">
-                Not checked in
-              </span>
-              <span className="font-medium">
-                {analytics.notCheckedIn}
-              </span>
+              <span className="text-muted-foreground">Not checked in</span>
+              <span className="font-medium">{analytics.notCheckedIn}</span>
             </div>
 
             <div className="flex items-center justify-between border-t border-border pt-4 text-sm">
               <span className="text-muted-foreground">
                 Total recorded tickets
               </span>
-              <span className="font-semibold">
-                {analytics.ticketsSold}
-              </span>
+              <span className="font-semibold">{analytics.ticketsSold}</span>
             </div>
           </div>
         </section>
@@ -243,29 +265,21 @@ export default function AnalyticsDashboard() {
 
           <div className="mt-6 space-y-5">
             <div>
-              <p className="text-sm text-muted-foreground">
-                Recorded revenue
-              </p>
+              <p className="text-sm text-muted-foreground">Recorded revenue</p>
               <p className="mt-2 text-3xl font-semibold">
                 {formatCurrency(analytics.revenue)}
               </p>
             </div>
 
             <div className="flex items-center justify-between border-t border-border pt-4 text-sm">
-              <span className="text-muted-foreground">
-                Unique orders
-              </span>
+              <span className="text-muted-foreground">Unique orders</span>
               <span className="font-medium">
-                {tickets.length > 0
-                  ? new Set(tickets.map((ticket) => ticket.orderId)).size
-                  : 0}
+              {new Set(tickets.map((ticket) => ticket.order_id)).size}
               </span>
             </div>
 
             <div className="flex items-center justify-between text-sm">
-              <span className="text-muted-foreground">
-                Seeded ticket sales
-              </span>
+              <span className="text-muted-foreground">Seeded ticket sales</span>
               <span className="font-medium">
                 {analytics.seededSales.toLocaleString("en-IE")}
               </span>
@@ -305,10 +319,7 @@ export default function AnalyticsDashboard() {
                   : 0;
 
               return (
-                <div
-                  key={event.id}
-                  className="space-y-3 p-5"
-                >
+                <div key={event.id} className="space-y-3 p-5">
                   <div className="flex flex-wrap items-start justify-between gap-3">
                     <div>
                       <h3 className="font-medium">{event.name}</h3>
@@ -330,9 +341,7 @@ export default function AnalyticsDashboard() {
                   </div>
 
                   <div className="flex flex-wrap justify-between gap-2 text-xs text-muted-foreground">
-                    <span>
-                      {percentage}% capacity including seeded sales
-                    </span>
+                    <span>{percentage}% capacity including seeded sales</span>
                     <span>
                       Recorded revenue: {formatCurrency(event.recordedRevenue)}
                     </span>

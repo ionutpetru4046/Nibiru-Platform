@@ -4,24 +4,51 @@ import { useEffect, useMemo, useState } from "react";
 import { Search, Users, Ticket, CheckCircle2, Clock3 } from "lucide-react";
 
 import {
-  getAttendeeTickets,
-  updateAttendeeCheckIn,
-  type AttendeeTicket,
-} from "@/lib/organizer/attendee-store";
+  getOrganizerAttendeeTickets,
+  updateOrganizerTicketCheckIn,
+  type OrganizerAttendeeTicket,
+} from "@/lib/organizer/attendee-actions";
 import QrScanner from "@/components/organizer/QrScanner";
 
 type CheckInFilter = "All" | "Checked in" | "Not checked in";
 
 export default function AttendeesManagement() {
-  const [tickets, setTickets] = useState<AttendeeTicket[]>([]);
+  const [tickets, setTickets] = useState<OrganizerAttendeeTicket[]>([]);
+  const [loadError, setLoadError] = useState("");
   const [search, setSearch] = useState("");
   const [eventFilter, setEventFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState<CheckInFilter>("All");
   const [isLoaded, setIsLoaded] = useState(false);
 
   useEffect(() => {
-    setTickets(getAttendeeTickets());
-    setIsLoaded(true);
+    let active = true;
+  
+    async function loadTickets() {
+      try {
+        const data = await getOrganizerAttendeeTickets();
+  
+        if (active) {
+          setTickets(data);
+          setLoadError("");
+        }
+      } catch (error) {
+        console.error("Could not load attendees:", error);
+  
+        if (active) {
+          setLoadError("Unable to load attendees. Please refresh the page.");
+        }
+      } finally {
+        if (active) {
+          setIsLoaded(true);
+        }
+      }
+    }
+  
+    void loadTickets();
+  
+    return () => {
+      active = false;
+    };
   }, []);
 
   const events = useMemo(() => {
@@ -59,13 +86,24 @@ export default function AttendeesManagement() {
 
   const notCheckedInCount = tickets.length - checkedInCount;
 
-  function handleCheckIn(ticket: AttendeeTicket) {
-    const updatedTickets = updateAttendeeCheckIn(
-      ticket.ticketId,
-      !ticket.checkedIn,
-    );
-
-    setTickets(updatedTickets);
+  async function handleCheckIn(ticket: OrganizerAttendeeTicket) {
+    try {
+      const updatedTicket = await updateOrganizerTicketCheckIn(
+        ticket.ticketId,
+        !ticket.checkedIn
+      );
+  
+      setTickets((current) =>
+        current.map((item) =>
+          item.ticketId === updatedTicket.ticketId
+            ? updatedTicket
+            : item
+        )
+      );
+    } catch (error) {
+      console.error("Could not update check-in:", error);
+      setLoadError("Could not update ticket check-in status.");
+    }
   }
 
   return (
@@ -80,10 +118,20 @@ export default function AttendeesManagement() {
         </h1>
 
         <QrScanner
-          onCheckIn={() => {
-            setTickets(getAttendeeTickets());
+          onCheckIn={async () => {
+            try {
+              const data = await getOrganizerAttendeeTickets();
+              setTickets(data);
+              setLoadError("");
+            } catch (error) {
+              console.error("Could not refresh attendees:", error);
+              setLoadError("Could not refresh attendee list.");
+            }
           }}
         />
+        {loadError && (
+          <p className="mt-3 text-sm text-destructive">{loadError}</p>
+        )}
 
         <p className="mt-2 text-sm text-muted-foreground">
           View registered attendees and manage individual ticket check-ins.

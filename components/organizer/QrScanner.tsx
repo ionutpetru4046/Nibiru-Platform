@@ -14,7 +14,7 @@ import {
 import {
   checkInTicketFromQr,
   type QrCheckInResult,
-} from "@/lib/organizer/attendee-store";
+} from "@/lib/organizer/check-in-actions";
 
 type QrScannerProps = {
   onCheckIn?: () => void;
@@ -66,15 +66,20 @@ export default function QrScanner({ onCheckIn }: QrScannerProps) {
 
           processingRef.current = true;
 
-          const checkInResult = checkInTicketFromQr(decodedText);
-
-          setResult(checkInResult);
-
-          if (checkInResult.success) {
-            onCheckIn?.();
+          try {
+            const checkInResult = await checkInTicketFromQr(decodedText);
+          
+            setResult(checkInResult);
+          
+            if (checkInResult.success) {
+              onCheckIn?.();
+            }
+          } catch (error) {
+            console.error("Ticket check-in failed:", error);
+            setError("Could not verify this ticket. Please try again.");
+          } finally {
+            await stopScanner();
           }
-
-          await stopScanner();
         },
         () => {
           // Ignore frames without a detected QR code.

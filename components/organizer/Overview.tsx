@@ -9,6 +9,7 @@ import {
     Users,
     Wallet,
   } from "lucide-react";
+  import { connection } from "next/server";
   
   import {
     organizerStats,
@@ -18,13 +19,23 @@ import {
   
   const icons = [Wallet, Ticket, CalendarDays, Users];
   
-  export default function OrganizerOverview() {
+  export default async function OrganizerOverview() {
+    await connection();
+  
+    const currentDate = new Intl.DateTimeFormat("en-US", {
+      weekday: "long",
+      month: "long",
+      day: "numeric",
+      year: "numeric",
+      timeZone: "Europe/Dublin",
+    }).format(new Date());
+
     return (
       <div className="space-y-10">
         <section className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <p className="text-sm text-muted-foreground">
-              Sunday, November 29, 2026
+              {currentDate}
             </p>
             <h1 className="mt-2 text-3xl font-semibold tracking-tight">
               Overview

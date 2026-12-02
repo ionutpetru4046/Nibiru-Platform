@@ -1,97 +1,55 @@
-
 import "server-only";
 
-import { SignJWT, jwtVerify } from "jose";
 import { cookies } from "next/headers";
-
-const SESSION_COOKIE = "nibiru_organizer_session";
-const SESSION_DURATION = 60 * 60 * 8; // 8 hours
-
-function getSessionSecret() {
-  const secret = process.env.NIBIRU_SESSION_SECRET;
-
-  if (!secret) {
-    throw new Error("NIBIRU_SESSION_SECRET is not configured.");
-  }
-
-  return new TextEncoder().encode(secret);
-}
+import { createClient } from "@/lib/supabase/server";
 
 export type OrganizerSession = {
   userId: string;
   email: string;
-  role: "owner";
+  role: "owner" | "organizer";
 };
 
-export async function createSession() {
-  const email = process.env.NIBIRU_DEMO_EMAIL;
-
-  if (!email) {
-    throw new Error("NIBIRU_DEMO_EMAIL is not configured.");
-  }
-
-  const session: OrganizerSession = {
-    userId: "demo-organizer",
-    email,
-    role: "owner",
-  };
-
-  const token = await new SignJWT(session)
-    .setProtectedHeader({ alg: "HS256" })
-    .setIssuedAt()
-    .setExpirationTime("8h")
-    .setIssuer("nibiru-platform")
-    .setAudience("nibiru-organizer")
-    .sign(getSessionSecret());
-
-  const cookieStore = await cookies();
-
-  cookieStore.set(SESSION_COOKIE, token, {
-    httpOnly: true,
-    secure: process.env.NODE_ENV === "production",
-    sameSite: "lax",
-    path: "/",
-    maxAge: SESSION_DURATION,
-  });
-}
-
 export async function getSession(): Promise<OrganizerSession | null> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get(SESSION_COOKIE)?.value;
+  const supabase = await createClient();
 
-  if (!token) {
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user || !user.email) {
     return null;
   }
 
-  try {
-    const { payload } = await jwtVerify(token, getSessionSecret(), {
-      issuer: "nibiru-platform",
-      audience: "nibiru-organizer",
-      algorithms: ["HS256"],
-    });
+  const { data: profile, error: profileError } = await supabase
+    .from("organizer_profiles")
+    .select("id, role, is_active")
+    .eq("id", user.id)
+    .maybeSingle();
 
-    if (
-      typeof payload.userId !== "string" ||
-      typeof payload.email !== "string" ||
-      payload.role !== "owner"
-    ) {
-      return null;
-    }
-
-    return {
-      userId: payload.userId,
-      email: payload.email,
-      role: "owner",
-    };
-  } catch {
+  if (
+    profileError ||
+    !profile ||
+    !profile.is_active ||
+    (profile.role !== "owner" && profile.role !== "organizer")
+  ) {
     return null;
   }
+
+  return {
+    userId: user.id,
+    email: user.email,
+    role: profile.role,
+  };
 }
 
-export async function deleteSession() {
-  const cookieStore = await cookies();
+export async function deleteSession(): Promise<void> {
+  const supabase = await createClient();
+  await supabase.auth.signOut();
 
-  cookieStore.set(SESSION_COOKIE, "", {
+  // Remove the legacy JWT cookie if it exists.
+  const cookieStore = await cookies();
+  cookieStore.set("nibiru_organizer_session", "", {
     httpOnly: true,
     secure: process.env.NODE_ENV === "production",
     sameSite: "lax",
